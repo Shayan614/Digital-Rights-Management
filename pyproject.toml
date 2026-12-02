@@ -1,0 +1,21 @@
+[project]
+name = "secureplay-drm"
+version = "1.0.0"
+description = "A university DRM demonstration for pre-release game distribution"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "cryptography>=44",
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "pydantic>=2,<3",
+    "pygame>=2.6.1",
+    "python-dotenv>=1",
+    "uvicorn>=0.34",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -1,0 +1,13 @@
+.venv/
+.uv-cache/
+.pytest_cache/
+__pycache__/
+.env
+private/
+*.pem
+*.key
+*.sqlite*
+*.db*
+distribution/*
+!distribution/.gitkeep
+content-keys/

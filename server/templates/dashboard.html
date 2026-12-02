@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Publisher console · SecurePlay DRM</title>
+  <link rel="stylesheet" href="/admin/assets/dashboard.css">
+  <script defer src="/admin/assets/dashboard.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-content">
+      <p class="brand">SecurePlay DRM</p>
+      <nav aria-label="Publisher navigation">
+        <a href="#overview">Overview</a><a href="#game">Game</a>
+        <a href="#licenses">Licenses</a><a href="#audit">Audit log</a>
+      </nav>
+      <button id="logout" type="button">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <div class="page-heading">
+      <div><p class="eyebrow">Publisher console</p><h1>Game distribution</h1></div>
+      <div class="controls"><label for="game-select">Game</label><select id="game-select" disabled></select>
+        <button id="refresh" type="button">Refresh</button></div>
+    </div>
+    <p id="feedback" role="status" aria-live="polite"></p>
+    <p id="empty" class="card" hidden>Register an encrypted package on this laptop to begin.</p>
+    <div id="game-content" hidden>
+      <section id="overview" aria-labelledby="overview-title">
+        <div class="section-heading"><h2 id="overview-title">Overview</h2><span id="release-status" class="pill"></span></div>
+        <div class="summary">
+          <article class="card"><h3>Registered game</h3><strong id="title"></strong><p id="version"></p></article>
+          <article class="card"><h3>Licenses</h3><strong id="total"></strong><p id="license-count"></p></article>
+          <article class="card"><h3>Activations</h3><strong id="successful"></strong><p id="activation-count"></p></article>
+          <article class="card"><h3>Package</h3><strong id="package-status"></strong><p>Publisher storage</p></article>
+        </div>
+      </section>
+      <div class="split">
+        <section id="game" class="card" aria-labelledby="game-title">
+          <h2 id="game-title">Game management</h2>
+          <dl>
+            <dt>Game ID</dt><dd id="game-id"></dd>
+            <dt>Release time (UTC)</dt><dd id="release-time"></dd>
+            <dt>Package location</dt><dd id="package-location"></dd>
+            <dt>Encrypted payload SHA-256</dt><dd id="package-digest" class="mono"></dd>
+          </dl>
+          <form id="release-form">
+            <label for="release-at">Schedule release (this laptop’s local time)</label>
+            <input id="release-at" type="datetime-local" required>
+            <div class="actions"><button type="submit">Save schedule</button>
+              <button id="release-now" type="button" class="primary">Release Game Now</button></div>
+          </form>
+        </section>
+        <section id="licenses" class="card" aria-labelledby="license-title">
+          <h2 id="license-title">License management</h2>
+          <form id="license-form">
+            <label for="owner">Owner label</label><input id="owner" required maxlength="80">
+            <label for="expires">Expiry (optional, this laptop’s local time)</label>
+            <input id="expires" type="datetime-local">
+            <button type="submit" class="primary">Generate license</button>
+          </form>
+          <div id="issued" class="issued" hidden>
+            <p>Copy this activation code now. It is shown once.</p>
+            <code id="issued-code"></code>
+            <div class="actions"><button type="button" id="copy">Copy</button>
+              <button type="button" id="dismiss">Dismiss</button></div>
+          </div>
+        </section>
+      </div>
+      <section class="card registry" aria-labelledby="registry-title">
+        <h2 id="registry-title">License registry</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>License</th><th>Owner</th><th>Status</th><th>Created (UTC)</th>
+            <th>Expires (UTC)</th><th>Revoked (UTC)</th><th>Action</th></tr></thead>
+          <tbody id="license-list"></tbody>
+        </table></div>
+      </section>
+    </div>
+    <section id="audit" class="card" aria-labelledby="audit-title">
+      <h2 id="audit-title">Audit log</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Timestamp (UTC)</th><th>Event</th><th>Game</th><th>License</th><th>Result</th><th>Reason</th></tr></thead>
+        <tbody id="audit-list"></tbody>
+      </table></div>
+    </section>
+  </main>
+</body>
+</html>

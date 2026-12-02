@@ -1,0 +1,65 @@
+* { box-sizing: border-box; }
+:root {
+  color-scheme: dark;
+  --background: #101a2a;
+  --surface: #172539;
+  --border: #31455f;
+  --text: #eef4fc;
+  --secondary: #b2c2d8;
+  --accent: #92d7c6;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+[hidden] { display: none !important; }
+html { scroll-padding-top: 5rem; }
+body { margin: 0; background: var(--background); color: var(--text); }
+.bar { border-bottom: 1px solid var(--border); background: #121f31; }
+.bar-content, main { max-width: 1320px; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
+.bar-content { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; padding-block: .9rem; }
+.brand { color: var(--accent); font-size: 1.08rem; font-weight: 700; margin: 0; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; margin-right: auto; }
+a { color: var(--secondary); text-decoration: none; }
+a:hover { color: var(--text); text-decoration: underline; }
+main { padding-block: 2rem 4rem; }
+.page-heading, .section-heading, .controls, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.page-heading, .section-heading { justify-content: space-between; }
+.eyebrow { color: var(--accent); margin: 0; font-size: .85rem; }
+h1 { margin: .25rem 0; font-size: clamp(1.85rem, 4vw, 2.65rem); letter-spacing: -.035em; }
+h2 { margin: 0 0 .8rem; font-size: 1.22rem; }
+.section-heading { margin-bottom: .8rem; }
+.section-heading h2 { margin: 0; }
+h3 { margin: 0 0 .4rem; color: var(--secondary); font-size: .9rem; font-weight: 600; }
+strong { font-size: 1.35rem; }
+p { line-height: 1.45; }
+#feedback { color: var(--accent); min-height: 1.3em; }
+.summary, .split { display: grid; gap: .9rem; margin-bottom: .9rem; }
+.summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.split { grid-template-columns: 1.2fr 1fr; }
+.card { border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); padding: 1.1rem 1.25rem; min-width: 0; }
+.card p { margin: .4rem 0 0; color: var(--secondary); }
+.pill { border: 1px solid #497267; border-radius: 2rem; background: #203b3a; color: #ace7d8; font-size: .85rem; padding: .25rem .65rem; }
+.pill[data-released="false"] { border-color: #6d5c45; background: #403427; color: #f5cea3; }
+label { color: var(--secondary); font-weight: 600; font-size: .88rem; }
+form { display: grid; gap: .55rem; margin-top: .8rem; }
+form > button { justify-self: start; margin-top: .35rem; }
+button, input, select { border: 1px solid var(--border); border-radius: .4rem; color: var(--text); background: #111d30; font: inherit; padding: .58rem .72rem; min-width: 0; }
+button { cursor: pointer; font-size: .9rem; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.primary { background: var(--accent); color: #102824; border-color: var(--accent); font-weight: 700; }
+dt { font-size: .82rem; color: var(--secondary); }
+dd { margin: .18rem 0 .65rem; overflow-wrap: anywhere; }
+.mono, code { font-family: Consolas, monospace; font-size: .87rem; overflow-wrap: anywhere; }
+.issued { margin-top: 1rem; padding: .7rem; background: #102a2b; border-radius: .4rem; }
+.issued code { display: block; margin: .6rem 0; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .88rem; }
+td, th { padding: .65rem .55rem; border-top: 1px solid var(--border); white-space: nowrap; }
+td:last-child { white-space: normal; }
+th { color: var(--secondary); }
+.registry { margin-bottom: .9rem; }
+.login-page { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
+.login-card { width: min(100%, 430px); padding: 1.6rem; }
+.login-card h1 { font-size: 1.85rem; margin-top: .6rem; }
+@media (max-width: 850px) { .summary { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 620px) { .split { grid-template-columns: 1fr; } .bar-content nav { order: 3; flex-basis: 100%; } .bar-content .brand { margin-right: auto; } }
