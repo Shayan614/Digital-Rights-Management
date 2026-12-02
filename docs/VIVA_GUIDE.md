@@ -7,10 +7,10 @@ Digital rights management controls access to distributed content. SecurePlay gov
 Students can copy the public build before the demo. The publisher can keep it unusable by withholding the AES key until release.
 
 **3. What exactly is encrypted?**  
-The complete executable Snake module, including movement, food, score, collision, and the event loop.
+The whole uploaded Python file or portable ZIP is encrypted, including executable game logic and any archived assets. The bundled demos are Snake and Pong.
 
 **4. Why AES instead of RSA for the source?**  
-AES processes arbitrary-size payloads efficiently. RSA operates on limited-size inputs and is typically used in hybrid schemes to protect small secrets. SecurePlay uses AES for the payload, ECDSA for signatures, and TLS for transport.
+AES processes arbitrary-size payloads efficiently. RSA operates on limited-size inputs and is typically used in hybrid schemes to protect small secrets. SecurePlay uses AES for the payload, RSA-3072 OAEP to wrap the AES key at rest, ECDSA for signatures, and TLS for transport.
 
 **5. What is AES-GCM?**  
 AES in Galois/Counter Mode is authenticated encryption. It returns ciphertext and an authentication tag and supports associated data.
@@ -28,7 +28,7 @@ Yes. The signed manifest carries it, and the launcher needs it for decryption.
 It authenticates the ciphertext and associated data under the AES key. Changing the tag, ciphertext, AAD, or key causes decryption to fail.
 
 **10. Which fields are associated data?**  
-Game ID, version, and package format version encoded as compact sorted-key JSON. They bind the encrypted source to its package identity.
+Game ID, version, and format version are AAD in both versions. Format 2 also includes package type and entry point. Compact sorted-key JSON binds these fields to the encrypted payload.
 
 **11. How does a hash differ from encryption?**  
 SHA-256 maps input to a fixed-length digest. AES-GCM produces ciphertext that a holder of the key can authenticate and decrypt.
@@ -46,7 +46,7 @@ The verified signature gives authenticity and integrity relative to the trusted 
 Sorting keys and using fixed separators produces consistent bytes for the same object. The purpose field separates manifest and grant signing domains.
 
 **16. Where are the private keys stored?**  
-The publisher stores the signing key and content keys under its protected private directory. Certificate and CA private keys remain on Laptop A.
+The private store contains the ECDSA signer, encrypted RSA PKCS#8 private key, and RSA-wrapped content keys. The RSA passphrase comes from a hidden prompt or the process environment. Certificate and CA private keys also remain on Laptop A.
 
 **17. How is a license code different from an AES key?**  
 The license proves possession of an entitlement during activation. The AES key authenticates and decrypts the common encrypted payload.
@@ -85,7 +85,7 @@ An eligible request can be submitted again while the license and game state allo
 It blocks fresh key issuance for that license. It cannot erase a previously delivered key or stop a copy already running.
 
 **29. How does execution from memory work?**  
-The parent passes authenticated plaintext bytes through the child process's anonymous stdin pipe. The child compiles and executes them, then calls `main`.
+For a standalone Python game, the parent passes authenticated bytes through the child process's anonymous stdin pipe and runs the script. For a portable ZIP, the launcher asks for confirmation, extracts to a fresh temporary folder, and starts the declared entry.
 
 **30. What can an authorized player extract?**  
 A privileged attacker can inspect the client or child process memory, intercept the pipe, or modify the launcher and save the key or plaintext.
@@ -116,3 +116,19 @@ Pre-release access, invalid issuance, casual public-file inspection, manifest fo
 
 **39. Which threats remain?**  
 A compromised publisher server or signing key, extraction on authorized machines, plaintext redistribution, license sharing, modified launchers or trust anchors, advanced reverse engineering, and reuse of a legitimately obtained key.
+
+
+**40. Why call the publisher design hybrid encryption?**
+The symmetric key encrypts the whole game efficiently. Asymmetric RSA wraps that small key for storage. The activation service unwraps it only after eligibility and release checks.
+
+**41. Why keep RSA separate from ECDSA?**
+RSA-OAEP protects the confidentiality of stored AES keys. ECDSA authenticates manifests and grants. The player needs the ECDSA public key and receives the authorized AES key over TLS.
+
+**42. How can an unreleased game appear on the portal?**
+The portal serves encrypted game files and public verification data. Key issuance is a different step controlled by the activation service for each game.
+
+**43. Can the Security Inspector verify RSA storage?**
+It shows the publisher's configured storage policy. Client checks verify the signed grant, delivered key binding, and GCM tag. RSA wrapping and unwrapping occur on the server.
+
+**44. Why does verification precede temporary extraction?**
+The launcher checks the publisher signature, ciphertext digest, grant and GCM tag before presenting the archive confirmation. Validation also checks member paths, size limits and the entry point, so only authenticated and supported archives can be extracted by the launcher flow.

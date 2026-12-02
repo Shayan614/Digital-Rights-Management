@@ -86,10 +86,10 @@ def authorize(request, activation):
         if game["release_at"] is None or current < game["release_at"]:
             return deny(403, "awaiting_release", "Game has not been released.")
         try:
-            path = state.settings.private / "content-keys" / game["content_key_ref"]
-            key = path.read_bytes()
-            if len(key) != 32:
-                raise ValueError("Invalid stored key length")
+            reference = f"{game['package_digest']}.key"
+            if game["content_key_ref"] != reference:
+                raise ValueError("The content key reference differs from the package digest.")
+            key = state.key_store.load(reference)
         except (OSError, ValueError):
             audit(db, current, "activation", "ERROR", "Registered content key unavailable.",
                   activation.game_id, license_id)

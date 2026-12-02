@@ -3,27 +3,31 @@
 ```mermaid
 flowchart LR
   subgraph A["Laptop A · publisher"]
-    Snake["Snake source"] --> Pack["Packager"]
-    Pack --> Keys["Owner-only signing and content key store"]
-    Pack --> Public["Standalone encrypted distribution"]
+    Source["Standalone Python game or portable ZIP"] --> Pack["Packager"]
+    Pack --> Keys["ECDSA signing key and RSA-wrapped AES keys"]
+    Pack --> Public["Encrypted package and signed public manifest"]
     Admin["Publisher browser on loopback"] -->|HTTPS and session + CSRF| Server["FastAPI on Uvicorn"]
     Server --> DB[("SQLite catalog, licenses, audit")]
     Server --> Keys
     Public -->|Register verified package locally| Server
   end
   subgraph B["Laptop B · player"]
-    Launcher["Tkinter launcher"] -->|Verified source through stdin| Child["Python child running Pygame"]
+    Browser["Player download portal"] -->|Encrypted ZIP| Launcher["Tkinter launcher"]
+    Launcher -->|Verified Python through stdin| Child["Python child"]
+    Launcher -->|Confirm and extract verified ZIP| Game["Portable game process"]
   end
-  Public -->|Copy public files| Launcher
+  Public -->|Allowlisted HTTPS download| Browser
   Launcher -->|HTTPS activation| Server
   Server -->|Signed grant and content key over HTTPS| Launcher
 ```
 
 ## Package and registration
 
-The packager creates or loads a persistent P-256 signing key. It uses a newly generated 256-bit AES key and 12-byte nonce per build, and binds game ID, version, and format version as AES-GCM associated data. Its manifest records title, creation time as Unix seconds, encrypted payload SHA-256, encoded nonce, and the publisher ID derived from SHA-256 of the DER public key. A detached ECDSA signature covers the manifest. A staging folder is populated from an explicit player file allowlist before it is published. The AES key is addressed by ciphertext digest in the private store.
+The publisher uploads a single Python file or a portable ZIP to a loopback-only authenticated endpoint with CSRF protection. A raw binary upload is read into bounded memory. Python syntax or ZIP entries are validated without executing the game. AES-256-GCM uses a fresh key and 12-byte nonce for each build. Format 2 binds game ID, version, format version, package type, and entry point as associated data. Legacy format 1 retains its original AAD and signed schema.
 
-The publisher registers the output using the local CLI. Registration checks the manifest signature and payload digest, checks the publisher fingerprint against the server's private signer, and confirms that the referenced key exists with the expected length. The game ID is the catalog key, and each game has one current encrypted payload. Registering the same digest preserves the release schedule. Registering a new digest resets it and retains licenses for that game ID.
+The ECDSA manifest commits to the immutable metadata, the ciphertext SHA-256 digest and the publisher identity. RSA-3072 OAEP with SHA-256 and MGF1-SHA-256 wraps the 32-byte AES key. The OAEP label binds it to its digest-based key filename. The publisher RSA private key is stored as encrypted PKCS#8 and unlocked with a separate passphrase when the service starts. The signing key is independent.
+
+Dashboard uploads register automatically after packaging, and local demo builds use the registration CLI. Registration checks the manifest signature and payload digest, compares the key fingerprint with the server's signer, and checks the wrapped file's size. The public portal uses a fixed four-file allowlist, checks the registered signature and digest before serving the ZIP, and is available before release. The game ID is the catalog key, and each game has one current encrypted payload. Registering the same digest preserves the release schedule. Registering a new digest resets it and retains licenses for that game ID.
 
 ## License and release state
 
@@ -45,11 +49,11 @@ sequenceDiagram
         S->>D: Record reason with license reference when known
         S-->>L: Generic failure or actionable status
     else Released and eligible
-        S->>D: Read content key and record authorization
+        S->>D: Read and RSA-unwrap content key, then record authorization
         S-->>L: Signed short-lived grant and content key
         L->>L: Check signature, challenge, package, expiry and key digest
         L->>L: Authenticate and decrypt ciphertext with AES-GCM
-        L->>L: Pipe source to child Python and start Snake
+        L->>L: Pipe Python source or confirm and extract bounded game ZIP
     end
     opt Publisher releases the game
         A->>S: HTTPS release request with cookie and CSRF token
@@ -61,4 +65,4 @@ sequenceDiagram
 
 JSON model fields are strict and unknown fields are rejected. Signed documents use sorted keys with compact ASCII JSON and a purpose field that distinguishes manifests from grants. The grant includes license ID, game ID, package digest, challenge, issued and expiry times, random grant ID, and key SHA-256. The grant lasts 60 seconds. The launcher allows up to five seconds of future-issued timestamp skew and requires that its check occur before expiry.
 
-The launcher handles package verification, network I/O and decryption on a worker thread and sends progress through a queue to Tkinter. After verification, the parent passes source bytes through an anonymous stdin pipe. A fixed isolated Python bootstrap uses `compile` and `exec`, then calls `main`. No plaintext source file, key file, or grant file is created by the client. The child process isolates GUI event loops. It runs publisher code under the player's account and should be trusted like any installed game.
+The launcher reads a selected folder or a portal ZIP and pins the ECDSA key from its trusted launcher folder or the supplied PEM. It handles verification and decryption on a worker thread. Authenticated standalone Python bytes go over stdin to a fixed Python bootstrap. For a verified portable ZIP, the player confirms launch before the launcher writes bounded files, starts the specified entry in a fresh temporary directory, and cleans up on normal exit. No client key or grant file is created. The child separates GUI event loops and runs with the player's permissions.

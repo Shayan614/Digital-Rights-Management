@@ -13,7 +13,7 @@
       <p class="brand">SecurePlay DRM</p>
       <nav aria-label="Publisher navigation">
         <a href="#overview">Overview</a><a href="#game">Game</a>
-        <a href="#licenses">Licenses</a><a href="#audit">Audit log</a>
+        <a href="#licenses">Licenses</a><a href="#audit">Audit log</a><a href="/games">Download portal</a>
       </nav>
       <button id="logout" type="button">Sign out</button>
     </div>
@@ -25,7 +25,22 @@
         <button id="refresh" type="button">Refresh</button></div>
     </div>
     <p id="feedback" role="status" aria-live="polite"></p>
-    <p id="empty" class="card" hidden>Register an encrypted package on this laptop to begin.</p>
+    <section id="publish" class="card publish" aria-labelledby="publish-title">
+      <h2 id="publish-title">Publish a game</h2>
+      <form id="publish-form">
+        <div class="field"><label for="publish-title-input">Game title</label>
+          <input id="publish-title-input" maxlength="80" required></div>
+        <div class="field"><label for="game-file">Python script or portable ZIP</label>
+          <input id="game-file" type="file" accept=".py,.zip" required></div>
+        <div class="field"><label for="game-entry">Relative entry point</label>
+          <input id="game-entry" placeholder="game.py or Game/game.exe" maxlength="180" required></div>
+        <div class="field"><label for="game-release">Release date (optional, local time)</label>
+          <input id="game-release" type="datetime-local"></div>
+        <button type="submit" class="primary">Encrypt and Publish</button>
+      </form>
+      <p id="publish-feedback" role="status"></p>
+    </section>
+    <p id="empty" class="card" hidden>Publish a game to manage its licenses and release.</p>
     <div id="game-content" hidden>
       <section id="overview" aria-labelledby="overview-title">
         <div class="section-heading"><h2 id="overview-title">Overview</h2><span id="release-status" class="pill"></span></div>

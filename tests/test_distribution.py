@@ -13,7 +13,7 @@ def test_distribution_allowlist_and_launcher_help(scenario):
         public_files | {target for _, target in PLAYER_FILES}
     )
     source = (ROOT / "publisher/game_source/snake.py").read_bytes()
-    key = next((scenario.settings.private / "content-keys").glob("*.key")).read_bytes()
+    key = scenario.store.load(f"{scenario.manifest.payload_sha256}.key")
     for item in directory.rglob("*"):
         if item.is_file():
             data = item.read_bytes()

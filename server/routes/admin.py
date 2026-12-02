@@ -1,15 +1,18 @@
 import hmac
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 
 from server.config import ROOT
 from server.database import audit, transaction
 from server.models import LicenseInput, Login, ReleaseInput, as_timestamp
 from server.security import COOKIE, authenticate, require_csrf
+from server.services.catalog import publish
 from server.services.licenses import create_license
-from shared.protocol import GameID, Identifier, iso, sha256
+from shared.archives import MAX_PAYLOAD
+from shared.protocol import GameID, Identifier, Version, iso, sha256
 
 router = APIRouter(prefix="/admin")
 TEMPLATES = ROOT / "server" / "templates"
@@ -51,6 +54,36 @@ def logout(request: Request, response: Response):
 @router.get("", dependencies=[Depends(authenticate)])
 def dashboard():
     return FileResponse(TEMPLATES / "dashboard.html")
+
+
+@router.post("/api/publish", status_code=201, dependencies=[Depends(require_csrf)])
+async def upload_game(request: Request, title: str = Query(min_length=1, max_length=80),
+                      entry: str = Query(min_length=1, max_length=180),
+                      kind: str = Query(pattern=r"^(python|zip)$"),
+                      version: Version = "1.0.0", release_at: str | None = None):
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(415, "Upload a Python file or ZIP as binary data.")
+    title = title.strip()
+    try:
+        release = as_timestamp(release_at)
+        if not title or any(ord(char) < 32 for char in title):
+            raise ValueError("Enter a valid game title.")
+    except ValueError:
+        raise HTTPException(422, "Enter a valid title and release date.") from None
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > MAX_PAYLOAD:
+            raise HTTPException(413, "The upload exceeds 32 MiB.")
+        body.extend(chunk)
+    state = request.app.state
+    try:
+        manifest = await run_in_threadpool(publish, state.settings, state.key_store, bytes(body),
+                                           title, version, kind, entry, release, state.clock)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except OSError:
+        raise HTTPException(500, "The publisher could not store this package.") from None
+    return {"game_id": manifest.game_id, "version": manifest.version}
 
 
 @router.get("/api/overview")

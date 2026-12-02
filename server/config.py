@@ -3,7 +3,7 @@ import ipaddress
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,15 +19,18 @@ class Settings:
     def from_env(cls, dev_http=False):
         private = private_directory()
         database = private / "secureplay.sqlite"
-        password = os.getenv("SECUREPLAY_ADMIN_PASSWORD", "")
+        password = setting("SECUREPLAY_ADMIN_PASSWORD", "")
         if len(password) < 16:
             raise ValueError("Set SECUREPLAY_ADMIN_PASSWORD to at least 16 characters.")
         return cls(private, database, password, dev_http)
 
 
+def setting(name, default):
+    return os.getenv(name, dotenv_values(ROOT / ".env").get(name) or default)
+
+
 def private_directory():
-    load_dotenv(ROOT / ".env")
-    return ROOT / os.getenv("SECUREPLAY_PRIVATE", "private")
+    return ROOT / setting("SECUREPLAY_PRIVATE", "private")
 
 
 def is_loopback(host):

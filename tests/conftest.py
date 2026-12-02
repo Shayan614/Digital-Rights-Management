@@ -5,6 +5,7 @@ import secrets
 from fastapi.testclient import TestClient
 import pytest
 
+from publisher.key_store import KeyStore
 from publisher.package_game import build_package
 from server.config import Settings
 from server.main import create_app
@@ -27,10 +28,11 @@ def scenario(tmp_path):
     directory = tmp_path / "public"
     private = tmp_path / "private"
     settings = Settings(private, private / "test.sqlite", secrets.token_urlsafe(24))
-    manifest = build_package(SOURCE, directory, private)
-    register(settings, directory)
+    store = KeyStore(private, secrets.token_bytes(32))
+    manifest = build_package(SOURCE, directory, private, store=store)
+    register(settings, directory, store)
     clock = Clock(now())
-    app = create_app(settings, clock)
+    app = create_app(settings, clock, key_store=store)
     with (
         TestClient(app, base_url="https://localhost", client=("127.0.0.1", 1234)) as admin,
         TestClient(app, base_url="https://publisher.test", client=("192.0.2.12", 5678)) as player,
@@ -38,7 +40,7 @@ def scenario(tmp_path):
         response = admin.post("/admin/api/login", json={"password": settings.admin_password})
         assert response.status_code == 200
         csrf = {"X-CSRF-Token": admin.get("/admin/api/overview").json()["csrf"]}
-        yield Scenario(settings, directory, manifest, clock, admin, player, csrf, app)
+        yield Scenario(settings, directory, manifest, clock, admin, player, csrf, app, store)
 
 
 @dataclass
@@ -51,6 +53,7 @@ class Scenario:
     player: TestClient
     csrf: dict
     app: object
+    store: KeyStore
 
     @property
     def endpoint(self):

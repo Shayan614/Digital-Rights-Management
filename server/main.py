@@ -8,20 +8,22 @@ from fastapi.responses import JSONResponse, RedirectResponse
 import uvicorn
 
 from publisher.generate_keys import signing_key
+from publisher.key_store import KeyStore, passphrase_from_terminal
 from server.config import Settings, is_loopback
 from server.database import initialize
-from server.routes import activation, admin
+from server.routes import activation, admin, portal
 from server.security import Sessions
 from server.services.catalog import register
 from shared.constants import DEFAULT_PORT
 from shared.protocol import now
 
 
-def create_app(settings, clock=now):
+def create_app(settings, clock=now, *, key_store):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.clock = clock
     app.state.sessions = Sessions()
+    app.state.key_store = key_store
     app.state.signer = signing_key(settings.private, create=True)
     initialize(settings.database)
 
@@ -54,6 +56,7 @@ def create_app(settings, clock=now):
 
     app.include_router(activation.router)
     app.include_router(admin.router)
+    app.include_router(portal.router)
     return app
 
 
@@ -68,10 +71,14 @@ def main():
     args = parser.parse_args()
     try:
         settings = Settings.from_env(args.dev_http)
+        key_store = KeyStore(settings.private, passphrase_from_terminal())
     except ValueError as exc:
         parser.error(str(exc))
     if args.register:
-        manifest = register(settings, args.register)
+        try:
+            manifest = register(settings, args.register, key_store)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
         print(f"Registered {manifest.title} {manifest.version}.")
         return
     host = args.host or ("127.0.0.1" if args.dev_http else "0.0.0.0")
@@ -81,7 +88,7 @@ def main():
         print("DEV ONLY: HTTP loopback mode.")
     elif not (args.cert and args.tls_key and args.cert.is_file() and args.tls_key.is_file()):
         parser.error("HTTPS requires an existing certificate and TLS private key.")
-    uvicorn.run(create_app(settings), host=host, port=args.port, proxy_headers=False,
+    uvicorn.run(create_app(settings, key_store=key_store), host=host, port=args.port, proxy_headers=False,
                 access_log=False, ssl_certfile=str(args.cert) if args.cert else None,
                 ssl_keyfile=str(args.tls_key) if args.tls_key else None)
 

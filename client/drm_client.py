@@ -81,7 +81,12 @@ def check_connection(address, ca=None, dev_http=False, report=ignore_check):
 
 def activate(directory, address, license_code, ca=None, dev_http=False, report=ignore_check,
              clock=None):
-    package = read_package(directory, report)
+    return unlock_game(directory, address, license_code, ca, dev_http, report, clock)[1]
+
+
+def unlock_game(path, address, license_code, ca=None, dev_http=False, report=ignore_check, clock=None,
+                trusted_publisher=None):
+    package = read_package(path, report, trusted_publisher)
     challenge = secrets.token_hex(32)
     try:
         activation = Activation(license=license_code.strip().upper(), game_id=package.manifest.game_id,
@@ -109,4 +114,4 @@ def activate(directory, address, license_code, ca=None, dev_http=False, report=i
     key = verify_grant(package, data, challenge, report, **options)
     report("License status", "Authorized")
     report("Release status", "Released")
-    return decrypt_payload(package, key, report)
+    return package.manifest, decrypt_payload(package, key, report)
