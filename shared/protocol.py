@@ -5,7 +5,9 @@ import hashlib
 import json
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+
+from shared.archives import validate_entry
 
 
 def canonical(value):
@@ -60,6 +62,22 @@ class Manifest(WireModel):
     publisher_id: Digest
 
 
+class UniversalManifest(Manifest):
+    format_version: Literal[2]
+    package_type: Literal["python", "zip"]
+    entry_point: Annotated[str, Field(min_length=1, max_length=180)]
+
+    @model_validator(mode="after")
+    def check_entry(self):
+        validate_entry(self.package_type, self.entry_point)
+        return self
+
+
+PACKAGE_MANIFEST = TypeAdapter(
+    Annotated[Manifest | UniversalManifest, Field(discriminator="format_version")]
+)
+
+
 class Activation(WireModel):
     license: LicenseCode
     game_id: GameID
@@ -85,4 +103,7 @@ class Authorization(WireModel):
 
 
 def aad(metadata):
-    return canonical({field: metadata[field] for field in ("game_id", "version", "format_version")})
+    fields = ("game_id", "version", "format_version")
+    if metadata["format_version"] == 2:
+        fields += ("package_type", "entry_point")
+    return canonical({field: metadata[field] for field in fields})

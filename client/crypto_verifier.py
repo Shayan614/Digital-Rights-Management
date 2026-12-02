@@ -1,12 +1,15 @@
 from dataclasses import dataclass
+from io import BytesIO
 import hmac
 from pathlib import Path
+from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
 from cryptography.exceptions import InvalidSignature, InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from shared.constants import GRANT_SECONDS, MAX_CLOCK_SKEW
-from shared.protocol import Authorization, Manifest, aad, decode, now, sha256
+from shared.archives import MAX_PAYLOAD
+from shared.constants import GRANT_SECONDS, MAX_CLOCK_SKEW, SIGNATURE
+from shared.protocol import Authorization, Manifest, PACKAGE_MANIFEST, UniversalManifest, aad, decode, now, sha256
 from shared.signatures import fingerprint, load_public, verify
 
 
@@ -24,7 +27,7 @@ def ignore_check(name, result):
 
 @dataclass(frozen=True)
 class Package:
-    manifest: Manifest
+    manifest: Manifest | UniversalManifest
     ciphertext: bytes
     public_key: object
 
@@ -33,20 +36,68 @@ class Package:
         return self.manifest.payload_sha256
 
 
-def read_package(directory: Path, report=ignore_check):
+PUBLIC_FILES = {"game.enc": MAX_PAYLOAD + 16, "manifest.json": 4096,
+                "manifest.sig": 128, "publisher_public_key.pem": 1024}
+
+
+def read_limited(stream, limit):
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("The package exceeds its size limit.")
+    return data
+
+
+def read_portal_files(path):
+    with path.open("rb") as stream:
+        data = read_limited(stream, sum(PUBLIC_FILES.values()) + 4096)
+    with ZipFile(BytesIO(data)) as archive:
+        entries = archive.infolist()
+        if len(entries) != len(PUBLIC_FILES) or {item.orig_filename for item in entries} != PUBLIC_FILES.keys():
+            raise ValueError("Unexpected files in the downloaded package.")
+        files = {}
+        for item in entries:
+            if item.compress_type != ZIP_STORED or item.file_size > PUBLIC_FILES[item.filename]:
+                raise ValueError("Unexpected download ZIP format.")
+            with archive.open(item) as stream:
+                files[item.filename] = read_limited(stream, PUBLIC_FILES[item.filename])
+        return files
+
+
+def read_package(path: Path, report=ignore_check, trusted_publisher=None):
     try:
-        manifest = Manifest.model_validate_json((directory / "manifest.json").read_bytes())
-        public_key = load_public((directory / "publisher_public_key.pem").read_bytes())
-        verify(public_key, "manifest", manifest.model_dump(), (directory / "manifest.sig").read_bytes())
+        files = read_portal_files(path) if path.is_file() else None
+    except (OSError, ValueError, BadZipFile, RuntimeError, NotImplementedError) as exc:
+        report("Package signature", "Failed")
+        raise PackageError("The download ZIP is not a SecurePlay package.") from exc
+
+    def read(name):
+        if files is not None:
+            return files[name]
+        with (path / name).open("rb") as stream:
+            return read_limited(stream, PUBLIC_FILES[name])
+
+    return verify_package(read, report, trusted_publisher)
+
+
+def verify_package(read, report=ignore_check, trusted_publisher=None):
+    try:
+        manifest = PACKAGE_MANIFEST.validate_json(read("manifest.json"))
+        public_key = load_public(read("publisher_public_key.pem"))
+        verify(public_key, "manifest", manifest.model_dump(), read("manifest.sig"))
         if not hmac.compare_digest(fingerprint(public_key), manifest.publisher_id):
             raise ValueError("Publisher identity mismatch")
+        if trusted_publisher is not None:
+            with trusted_publisher.open("rb") as stream:
+                trusted_key = load_public(read_limited(stream, PUBLIC_FILES["publisher_public_key.pem"]))
+            if not hmac.compare_digest(fingerprint(trusted_key), manifest.publisher_id):
+                raise ValueError("Unexpected signing identity")
         decode(manifest.nonce, 12)
     except (OSError, ValueError, InvalidSignature) as exc:
         report("Package signature", "Failed")
         raise PackageError("Manifest or publisher signature is invalid.") from exc
     report("Package signature", "Verified")
     try:
-        ciphertext = (directory / "game.enc").read_bytes()
+        ciphertext = read("game.enc")
         if not hmac.compare_digest(sha256(ciphertext), manifest.payload_sha256):
             raise ValueError("Ciphertext mismatch")
     except (OSError, ValueError) as exc:
@@ -54,7 +105,11 @@ def read_package(directory: Path, report=ignore_check):
         raise PackageError("Encrypted payload is missing or differs from the signed digest.") from exc
     report("Payload integrity", "Verified")
     report("Encryption", manifest.encryption)
-    report("Signature algorithm", "ECDSA P-256 / SHA-256")
+    report("Signature algorithm", SIGNATURE)
+    report("Package type", "Portable ZIP" if getattr(manifest, "package_type", "python") == "zip"
+           else "Standalone Python")
+    report("Game identity", f"{manifest.game_id} / v{manifest.version}")
+    report("Publisher key storage", "RSA-3072 OAEP / SHA-256 (server-side policy, unverified)")
     return Package(manifest, ciphertext, public_key)
 
 

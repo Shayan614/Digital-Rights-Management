@@ -121,6 +121,51 @@ async function perform(task, success = "") {
 }
 
 function dashboard() {
+  const file = byId("game-file");
+  const entry = byId("game-entry");
+  const feedback = byId("publish-feedback");
+  file.addEventListener("change", () => {
+    entry.value = /\.py$/i.test(file.files[0]?.name || "") ? file.files[0].name : "";
+  });
+  byId("publish-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    const button = event.submitter;
+    if (button) button.disabled = true;
+    feedback.textContent = "Encrypting and publishing…";
+    try {
+      const upload = file.files[0];
+      const kind = /\.py$/i.test(upload.name) ? "python" : /\.zip$/i.test(upload.name) ? "zip" : null;
+      if (!kind || upload.size > 32 * 1024 * 1024) throw new Error("Choose a .py or .zip file up to 32 MiB.");
+      const parameters = new URLSearchParams({
+        title: byId("publish-title-input").value, entry: entry.value, kind
+      });
+      const release = dateOrNull(byId("game-release"));
+      if (release) parameters.set("release_at", release);
+      const response = await fetch("/admin/api/publish?" + parameters, {
+        method: "POST", cache: "no-store",
+        headers: {"Content-Type": "application/octet-stream", "X-CSRF-Token": csrf}, body: upload
+      });
+      if (response.status === 401) {
+        window.location.assign("/admin/login");
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Publishing failed.");
+      event.target.reset();
+      clearCode();
+      await refresh();
+      byId("game-select").value = data.game_id;
+      renderGame();
+      feedback.textContent = "Encrypted package published.";
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      if (button) button.disabled = false;
+      busy = false;
+    }
+  });
   byId("refresh").addEventListener("click", () => perform(refresh, "Overview updated."));
   byId("game-select").addEventListener("change", () => { clearCode(); renderGame(); });
   byId("logout").addEventListener("click", () => perform(async () => {

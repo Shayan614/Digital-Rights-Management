@@ -131,7 +131,7 @@ def test_dev_http_is_loopback_only(scenario):
 
     from server.main import create_app
 
-    app = create_app(replace(scenario.settings, dev_http=True), scenario.clock)
+    app = create_app(replace(scenario.settings, dev_http=True), scenario.clock, key_store=scenario.store)
     with TestClient(app, base_url="http://localhost", client=("127.0.0.1", 1)) as local:
         assert local.get("/api/health").is_success
     with TestClient(app, base_url="http://localhost", client=("192.0.2.12", 2)) as remote:
