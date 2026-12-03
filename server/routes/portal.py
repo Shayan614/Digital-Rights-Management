@@ -7,8 +7,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 
 from client.crypto_verifier import PUBLIC_FILES, PackageError, read_limited, verify_package
+from publisher.bootstrap_asset import bootstrap_bytes
 from server.config import ROOT
 from server.database import transaction
+from shared.constants import BOOTSTRAP_NAME, BOOTSTRAP_SIZE
 from shared.protocol import GameID, iso
 from shared.signatures import fingerprint
 
@@ -33,18 +35,21 @@ def catalog(request: Request):
     state = request.app.state
     current = state.clock()
     with transaction(state.settings.database, write=False) as db:
-        rows = db.execute("SELECT id,title,version,release_at,package_location FROM games ORDER BY title,id").fetchall()
+        rows = db.execute(
+            "SELECT id,title,version,release_at,package_location,package_digest FROM games ORDER BY title,id"
+        ).fetchall()
     games = []
     for row in rows:
         directory = Path(row["package_location"])
         try:
-            size = sum((directory / name).stat().st_size for name in PUBLIC_FILES)
+            size = sum((directory / name).stat().st_size for name in PUBLIC_FILES) + BOOTSTRAP_SIZE
         except OSError:
             continue
         release = row["release_at"]
         status = "Locked" if release is None else "Released" if current >= release else "Scheduled"
         games.append(dict(id=row["id"], title=row["title"], version=row["version"],
-                          size=size, release_at=iso(release), status=status))
+                          size=size, release_at=iso(release), status=status,
+                          package_digest=row["package_digest"]))
     return {"games": games}
 
 
@@ -67,6 +72,10 @@ def download(game_id: GameID, request: Request):
             raise PackageError("The package differs from the catalog.")
     except (OSError, PackageError, ValueError):
         raise HTTPException(404, "Encrypted package unavailable.") from None
+    try:
+        files[BOOTSTRAP_NAME] = bootstrap_bytes()
+    except (OSError, ValueError):
+        raise HTTPException(503, "The public download could not be prepared.") from None
     output = BytesIO()
     with ZipFile(output, "w", compression=ZIP_STORED) as archive:
         for name, data in files.items():

@@ -1,6 +1,6 @@
 # SecurePlay DRM
 
-SecurePlay DRM is a Windows university Information Security project for distributing encrypted games before release. The publisher packages standalone Python games and small portable ZIPs, sets independent release schedules, and issues game-specific activation codes. Players download encrypted packages from the HTTPS portal and decrypt them locally after activation. Snake and Pong are included as demonstration games.
+SecurePlay DRM is a Windows university Information Security project for distributing encrypted games before release. The publisher packages standalone Python games and small portable ZIPs, sets independent release schedules, and issues game-specific activation codes. The desktop launcher downloads encrypted packages over HTTPS and decrypts them locally after activation. The browser portal also provides manual downloads. Snake and Pong are included as demonstration games.
 
 ## Architecture
 
@@ -10,7 +10,7 @@ SecurePlay DRM is a Windows university Information Security project for distribu
 | Download portal | Lists encrypted packages before and after release and serves an allowlisted ZIP |
 | FastAPI and SQLite | Store game and licensing state, enforce release using server UTC, and record audit events |
 | Publisher dashboard | Manages release, license creation and revocation, and audit review over loopback |
-| Tkinter launcher | Imports packages, verifies a grant, and runs authenticated Python or a portable archive on the player |
+| Tkinter launcher | Browses the catalog, preloads encrypted games, and verifies authorization before running a selected game |
 | Player distribution | Contains the launcher, dependencies list, public verification key, signed manifest, and encrypted module |
 
 The stack uses Python 3.12, uv, FastAPI, Uvicorn, SQLite, httpx, `cryptography`, Tkinter, Pygame, and static HTML, CSS, and JavaScript. AES-256-GCM encrypts the payload. RSA-3072 with OAEP and SHA-256 wraps each 32-byte AES key in publisher storage. ECDSA P-256 with SHA-256 signs manifests and grants. SHA-256 also identifies ciphertext and binds a returned key to its grant. Verified HTTPS protects licenses and keys in transit. mkcert supplies the demonstration TLS certificates.
@@ -68,7 +68,7 @@ In **Publish a game**, enter a title, select a Python script or portable ZIP, pr
 
 1. Stop the publisher server and packager. Back up the whole `private` directory to an access-controlled location, including the SQLite database and ECDSA key. Keep the original package directories too.
 2. Run `uv run --locked python -m publisher.key_store migrate` and supply a new RSA passphrase if setting up RSA for the first time. It creates the protected encrypted RSA PKCS#8 file and replaces each legacy 32-byte AES key file atomically with its verified wrapped form. Names and SQLite references stay the same. Rerun to resume a partial migration using the same passphrase.
-3. Restart the service with the same RSA passphrase. Existing format-v1 packages, ECDSA identity, release schedules and licenses remain usable. A pre-upgrade standalone launcher needs to be replaced by a trusted updated player folder to open the new downloads. To build one without replacing your existing Snake registration, run `uv run --locked python -m publisher.package_game --output distribution/SecurePlay-Player`. The folder can open your existing Snake or other packages from **Open downloaded ZIP**.
+3. Restart the service with the same RSA passphrase. Existing format-v1 packages, ECDSA identity, release schedules and licenses remain usable. A pre-upgrade standalone launcher needs to be replaced by a trusted updated player folder to open the new downloads. To build one without replacing your existing Snake registration, run `uv run --locked python -m publisher.package_game --output distribution/SecurePlay-Player`. The player folder contains the updated launcher and the trusted publisher key. Use its **Game catalog** to preload existing published games.
 4. To roll back, stop the upgraded server, restore the protected backup and package directories, and use the old software. Keep any new publisher state separately before restoring. Treat the backup as sensitive because it contains legacy plaintext AES keys. The RSA passphrase and key are both needed to recover newly wrapped keys.
 
 ## Connect Laptop B
@@ -93,7 +93,9 @@ uv pip sync requirements.txt
 
 The `--ca` switch trusts this CA for the launcher without changing Windows trust settings. For a Windows trust-store demo, optionally import the verified public CA with `certutil -user -addstore Root ..\rootCA.pem` and omit `--ca`. For a local launcher dry run from the repository, run `.\scripts\run_client.ps1 -Ca private/tls/ca/rootCA.pem`. Use `-DevHttp` on both server and launcher and an explicit `http://127.0.0.1:8443` address only for local development. HTTPS is the default and LAN HTTP is rejected.
 
-Open `https://192.168.1.15:8443/games` in a browser that trusts the public CA. Select a game and download its encrypted package even while it is locked. In the launcher select **Open downloaded ZIP** and choose the file. The launcher pins the publisher key distributed with it. When launching from the repository, explicitly supply a trusted PEM using `uv run --locked python -m client.launcher --publisher-key path/to/publisher_public_key.pem`.
+In **Game catalog**, choose a game and select **Preload / Download**. The launcher shows received bytes and stores the ZIP under `%LOCALAPPDATA%\SecurePlay\library` after checking the publisher signature and encrypted payload digest. It selects the verified download for you. Choose **Select downloaded game** to reopen a game already on disk. The catalog displays the absolute library path, including its publisher subfolder. Select a downloaded title to **Open Game Folder** in Explorer or **Remove Downloaded Game** from this device. Use **Refresh catalog** to update release status and detect files removed in Explorer, or `--library` to override the library root.
+
+You can still download from `https://192.168.1.15:8443/games` in a browser and use **Open downloaded ZIP** on the activation tab. Newly served ZIPs and newly built standalone folders include `GameLocked.exe`. It displays how to activate the encrypted package in SecurePlay DRM. Use an updated launcher for ZIPs that include this helper. The launcher pins the publisher key distributed with it. When launching from the repository, explicitly supply a trusted PEM using `uv run --locked python -m client.launcher --publisher-key path/to/publisher_public_key.pem`.
 
 On A, generate a license for the selected game and give it to B privately. B tries before release and sees **Awaiting release**. On A, choose **Release Game Now**. B re-enters the code, checks the scrollable Security Inspector, and plays using the existing download. Snake uses the arrow keys, R to restart, and Esc to quit. Pong uses W/S for the left paddle, Up/Down for the right paddle, and Esc to quit. See the [5–8 minute demo](docs/DEMONSTRATION.md).
 

@@ -5,11 +5,12 @@ from pathlib import Path
 import shutil
 import tempfile
 
+from publisher.bootstrap_asset import bootstrap_bytes
 from publisher.crypto import encrypt_payload
 from publisher.generate_keys import signing_key
 from publisher.key_store import KeyStore, passphrase_from_terminal
 from shared.archives import MAX_PAYLOAD, process_game_zip, validate_entry, validate_python
-from shared.constants import DEFAULT_GAME, ENCRYPTION, FORMAT_VERSION
+from shared.constants import BOOTSTRAP_NAME, DEFAULT_GAME, ENCRYPTION, FORMAT_VERSION
 from shared.protocol import UniversalManifest, encode, now, sha256
 from shared.signatures import fingerprint, public_pem, sign
 
@@ -20,6 +21,7 @@ PLAYER_FILES = (
     ("client/drm_client.py", "client/drm_client.py"),
     ("client/crypto_verifier.py", "client/crypto_verifier.py"),
     ("client/game_loader.py", "client/game_loader.py"),
+    ("client/game_library.py", "client/game_library.py"),
     ("shared/archives.py", "shared/archives.py"),
     ("shared/constants.py", "shared/constants.py"),
     ("shared/protocol.py", "shared/protocol.py"),
@@ -68,6 +70,7 @@ def package_bytes(source, output, private, store, *, version, game_id, title, ki
         staging = Path(temporary) / "package"
         staging.mkdir()
         if standalone:
+            (staging / BOOTSTRAP_NAME).write_bytes(bootstrap_bytes())
             for original, destination in PLAYER_FILES:
                 target = staging / destination
                 target.parent.mkdir(parents=True, exist_ok=True)

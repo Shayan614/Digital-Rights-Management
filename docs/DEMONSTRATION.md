@@ -5,7 +5,7 @@ Allow 5–8 minutes after installation. Laptop A runs the publisher on Windows 1
 ## Before presenting
 
 1. On A, complete the [setup and TLS instructions](../README.md), then sign in at `https://localhost:8443/admin/login`. Keep the bundled Snake build for the tamper examples. Publish Pong from **Publish a game** using `publisher/game_source/pong.py` with entry point `pong.py` and a future release date. The CLI can also register bundled Pong. Use one Pong catalog entry for the demo.
-2. On B, copy the player folder and the verified public CA file beside it. In PowerShell inside the player folder, run the following. **Check connection** should report that the service is reachable. Open the Security Inspector.
+2. On B, copy the player folder and the verified public CA file beside it. In PowerShell inside the player folder, run the following. The catalog should load. The Security Inspector is on the activation tab.
 
    ```powershell
    uv venv --python 3.12
@@ -13,7 +13,7 @@ Allow 5–8 minutes after installation. Laptop A runs the publisher on Windows 1
    .\.venv\Scripts\python.exe .\launcher.py --server https://192.168.1.15:8443 --ca ..\rootCA.pem
    ```
 
-3. On B, open `https://192.168.1.15:8443/games` in a browser that trusts the demo CA. Download Pong while its status is **Scheduled** and open it with **Open downloaded ZIP**. On A, generate Pong and Snake licenses. Share them privately and dismiss the full code before presenting. Use the same downloaded ZIP after release.
+3. On B, select Pong in the launcher’s **Game catalog** while its status is **Scheduled**, then choose **Preload / Download**. Show the byte progress and verified package selection. On A, generate Pong and Snake licenses. Share them privately and dismiss the full code before presenting. Use the same downloaded ZIP after release.
 
 ## Live script
 

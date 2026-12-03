@@ -14,6 +14,7 @@ from publisher.generate_keys import write_secret
 from publisher.key_store import KeyStore, RSA_FILENAME, unwrap_key, wrap_key
 from server.database import transaction
 from shared.archives import ArchiveError, process_game_zip
+from shared.constants import BOOTSTRAP_NAME
 from shared.protocol import iso
 
 PYTHON_GAME = b"if __name__ == '__main__':\n    assert 2 + 2 == 4\n"
@@ -144,7 +145,7 @@ def test_multiple_games_publish_download_activate_and_revoke(scenario, tmp_path)
     assert download.status_code == 200
     assert download.headers["content-type"] == "application/zip"
     with ZipFile(BytesIO(download.content)) as outer:
-        assert set(outer.namelist()) == set(PUBLIC_FILES)
+        assert set(outer.namelist()) == {*PUBLIC_FILES, BOOTSTRAP_NAME}
         assert archive_source not in outer.read("game.enc")
     assert scenario.player.get(f"/games/{game_id}/publisher-wrapping.key").status_code == 404
     package_path = tmp_path / "download.secureplay.zip"

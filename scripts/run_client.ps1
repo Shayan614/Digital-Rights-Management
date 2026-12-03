@@ -1,14 +1,17 @@
 param(
-    [string]$Package = 'distribution/SecurePlay-Distribution',
+    [string]$Package,
     [string]$Server = 'https://localhost:8443',
     [string]$PublisherKey = 'distribution/SecurePlay-Distribution/publisher_public_key.pem',
     [string]$Ca,
+    [string]$Library,
     [switch]$DevHttp
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    $playerArgs = @('--server', $Server, '--package', $Package, '--publisher-key', $PublisherKey)
+    $playerArgs = @('--server', $Server, '--publisher-key', $PublisherKey)
+    if ($Package) { $playerArgs += @('--package', $Package) }
+    if ($Library) { $playerArgs += @('--library', $Library) }
     if ($Ca) { $playerArgs += @('--ca', $Ca) }
     if ($DevHttp) { $playerArgs += '--dev-http' }
     uv run --locked python -m client.launcher @playerArgs
