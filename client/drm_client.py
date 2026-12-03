@@ -61,8 +61,7 @@ def request(client, method, path, report, **kwargs):
     except (httpx.HTTPError, httpx.InvalidURL) as exc:
         report("TLS", "Connection or verification failed")
         raise ConnectionFailed("Could not connect with the configured trust and address.") from exc
-    report("TLS", "Certificate and hostname verified" if client.base_url.scheme == "https"
-           else "DEV ONLY • loopback HTTP")
+    report_transport(client, report)
     try:
         data = response.json()
     except (ValueError, UnicodeError):
@@ -70,6 +69,11 @@ def request(client, method, path, report, **kwargs):
     if not isinstance(data, dict):
         raise ConnectionFailed("The server returned an unexpected response.")
     return response.status_code, data
+
+
+def report_transport(client, report):
+    report("TLS", "Certificate and hostname verified" if client.base_url.scheme == "https"
+           else "DEV ONLY • loopback HTTP")
 
 
 def check_connection(address, ca=None, dev_http=False, report=ignore_check):

@@ -4,11 +4,14 @@ import subprocess
 import sys
 
 from publisher.package_game import PLAYER_FILES, ROOT
+from shared.constants import BOOTSTRAP_NAME, BOOTSTRAP_SHA256
+from shared.protocol import sha256
 
 
 def test_distribution_allowlist_and_launcher_help(scenario):
     directory = scenario.directory
-    public_files = {"game.enc", "manifest.json", "manifest.sig", "publisher_public_key.pem"}
+    public_files = {"game.enc", "manifest.json", "manifest.sig", "publisher_public_key.pem", BOOTSTRAP_NAME}
+    assert sha256((directory / BOOTSTRAP_NAME).read_bytes()) == BOOTSTRAP_SHA256
     assert {file.relative_to(directory).as_posix() for file in directory.rglob("*") if file.is_file()} == (
         public_files | {target for _, target in PLAYER_FILES}
     )

@@ -8,6 +8,7 @@ from cryptography.exceptions import InvalidSignature, InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from shared.archives import MAX_PAYLOAD
+from shared.constants import BOOTSTRAP_NAME, BOOTSTRAP_SHA256, BOOTSTRAP_SIZE
 from shared.constants import GRANT_SECONDS, MAX_CLOCK_SKEW, SIGNATURE
 from shared.protocol import Authorization, Manifest, PACKAGE_MANIFEST, UniversalManifest, aad, decode, now, sha256
 from shared.signatures import fingerprint, load_public, verify
@@ -38,6 +39,7 @@ class Package:
 
 PUBLIC_FILES = {"game.enc": MAX_PAYLOAD + 16, "manifest.json": 4096,
                 "manifest.sig": 128, "publisher_public_key.pem": 1024}
+MAX_PACKAGE_DOWNLOAD = sum(PUBLIC_FILES.values()) + BOOTSTRAP_SIZE + 4096
 
 
 def read_limited(stream, limit):
@@ -49,17 +51,24 @@ def read_limited(stream, limit):
 
 def read_portal_files(path):
     with path.open("rb") as stream:
-        data = read_limited(stream, sum(PUBLIC_FILES.values()) + 4096)
+        data = read_limited(stream, MAX_PACKAGE_DOWNLOAD)
     with ZipFile(BytesIO(data)) as archive:
         entries = archive.infolist()
-        if len(entries) != len(PUBLIC_FILES) or {item.orig_filename for item in entries} != PUBLIC_FILES.keys():
+        names = {item.orig_filename for item in entries}
+        required = set(PUBLIC_FILES)
+        if len(entries) != len(names) or names not in (required, required | {BOOTSTRAP_NAME}):
             raise ValueError("Unexpected files in the downloaded package.")
         files = {}
         for item in entries:
-            if item.compress_type != ZIP_STORED or item.file_size > PUBLIC_FILES[item.filename]:
+            name = item.orig_filename
+            limit = BOOTSTRAP_SIZE if name == BOOTSTRAP_NAME else PUBLIC_FILES[name]
+            if item.compress_type != ZIP_STORED or item.file_size > limit:
                 raise ValueError("Unexpected download ZIP format.")
             with archive.open(item) as stream:
-                files[item.filename] = read_limited(stream, PUBLIC_FILES[item.filename])
+                content = read_limited(stream, limit)
+            if name == BOOTSTRAP_NAME and sha256(content) != BOOTSTRAP_SHA256:
+                raise ValueError("Unrecognized Game Locked executable.")
+            files[name] = content
         return files
 
 
